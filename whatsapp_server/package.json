@@ -1,0 +1,17 @@
+{
+  "name": "whatsapp_server",
+  "version": "1.0.0",
+  "description": "Headless WhatsApp engine for Khushi AI",
+  "main": "hulara_bot.js",
+  "scripts": {
+    "start": "node hulara_bot.js"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.21.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.18.2",
+    "openai": "^4.28.0",
+    "qrcode-terminal": "^0.12.0",
+    "whatsapp-web.js": "^1.26.0"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "hulara-khushi-bot",
+  "version": "2.0.0",
+  "description": "Khushi — Hulara WhatsApp AI Bot (OpenAI + Claude fallback)",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "dotenv": "^16.4.5",
+    "openai": "^4.80.0",
+    "qrcode-terminal": "^0.12.0",
+    "whatsapp-web.js": "^1.26.0"
+  }
+}

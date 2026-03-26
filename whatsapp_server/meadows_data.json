@@ -1,0 +1,50 @@
+{
+  "property_name": "Hulara Meadows",
+  "description": "Beautiful outdoor wedding and event venue with spacious lawns",
+  "faqs": {
+    "rooms_kitne_hain": "Humare paas 25 deluxe aur premium rooms hain. Agar aur chahiye toh doosre Meadows me 100+ rooms available hain.",
+    "swimming_pool": "Haan ji, swimming pool available hai guests ke liye.",
+    "event_hall": "Humare paas spacious outdoor event lawn hai jo 500+ guests ke liye perfect hai.",
+    "parking": "hamare pass 10 se 15 cars ki parking hai",
+    "catering": "Haan ji, catering hum handle karte hain — veg aur non-veg dono options available hain.",
+    "decoration": "Complete decoration hum handle karte hain — aapki requirement ke hisaab se custom design hota hai.",
+    "dj_music": "hmare pass hai",
+    "ac_rooms": "AC rooms available hain h aap ko yese thodi rakhenge",
+    "wifi": "wifi available hai",
+    "checkout_checkin_time": "Check-in 12 PM aur Check-out 11 AM hai.",
+    "location_address": "FILL_THIS — Hulara Meadows ka full address yahan likhein",
+    "nearest_city": "FILL_THIS — Nearest city/town ka naam yahan likhein",
+    "wedding_lawn_capacity": "Humare outdoor lawn me 500+ guests comfortably aa sakte hain.",
+    "rooms_mein_kya_milta": "FILL_THIS — Rooms me kya kya facilities hain (TV, AC, geyser etc.) yahan likhein",
+    "extra_bed": "FILL_THIS — Extra bed ka arrangement hai ya nahi yahan likhein",
+    "alcohol_allowed": "FILL_THIS — Alcohol allowed hai ya nahi yahan likhein",
+    "outside_food": "FILL_THIS — Bahar ka khana la sakte hain ya nahi yahan likhein",
+    "generator_backup": "FILL_THIS — Generator/power backup hai ya nahi yahan likhein",
+    "cancellation_policy": "FILL_THIS — Cancellation/refund policy yahan likhein",
+    "advance_booking": "FILL_THIS — Advance booking kitni pehle karni hoti hai yahan likhein",
+    "photography_videography": "FILL_THIS — Photography/videography service hai ya nahi yahan likhein",
+    "mehndi_haldi_arrangement": "FILL_THIS — Mehndi/haldi ceremony ka arrangement hota hai ya nahi yahan likhein",
+    "baraat_entry": "FILL_THIS — Baraat entry arrangements (ghodi, band, fireworks etc.) yahan likhein",
+    "mandap_setup": "FILL_THIS — Mandap setup hota hai ya nahi yahan likhein",
+    "kids_play_area": "FILL_THIS — Bacchon ke liye play area hai ya nahi yahan likhein",
+    "pricing_info": "Pricing season aur time ke hisaab se update hoti hai. Manager aapko best offer ke saath contact karenge."
+  },
+  "facilities": [
+    "25 Deluxe & Premium Rooms",
+    "100+ rooms at Hulara Meadows 2",
+    "Swimming Pool",
+    "Outdoor Event Lawn (500+ guests)",
+    "Catering (Veg & Non-Veg)",
+    "Complete Decoration Service"
+  ],
+  "event_types_supported": [
+    "Wedding",
+    "Engagement",
+    "Reception",
+    "Birthday Party",
+    "Corporate Event",
+    "Family Get-together",
+    "Mehndi / Haldi / Sangeet",
+    "Anniversary"
+  ]
+}

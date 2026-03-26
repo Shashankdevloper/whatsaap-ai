@@ -1,0 +1,31 @@
+{
+  "property_name": "Hulara Club",
+  "description": "FILL_THIS — Club ki description yahan likhein",
+  "faqs": {
+    "membership_plans": "FILL_THIS — Membership plans ki details yahan likhein",
+    "membership_price": "FILL_THIS — Membership ki pricing yahan likhein",
+    "swimming_pool": "FILL_THIS — Club me swimming pool hai ya nahi yahan likhein",
+    "gym": "FILL_THIS — Gym facility hai ya nahi yahan likhein",
+    "restaurant": "FILL_THIS — Restaurant hai ya nahi, menu details yahan likhein",
+    "sports_facilities": "FILL_THIS — Sports facilities (badminton, cricket, tennis etc.) yahan likhein",
+    "kids_area": "FILL_THIS — Bacchon ke liye activities/area yahan likhein",
+    "party_hall": "FILL_THIS — Party hall available hai ya nahi, capacity yahan likhein",
+    "timing": "FILL_THIS — Club ki timing yahan likhein (opening - closing)",
+    "location_address": "FILL_THIS — Club ka full address yahan likhein",
+    "guest_entry": "FILL_THIS — Non-member guests aa sakte hain ya nahi yahan likhein",
+    "parking": "FILL_THIS — Parking ki details yahan likhein",
+    "wifi": "FILL_THIS — WiFi available hai ya nahi yahan likhein",
+    "locker_room": "FILL_THIS — Locker room hai ya nahi yahan likhein",
+    "events_allowed": "FILL_THIS — Club me personal events (birthday etc.) allowed hain ya nahi yahan likhein",
+    "alcohol_allowed": "FILL_THIS — Alcohol allowed hai ya nahi yahan likhein",
+    "annual_fee": "FILL_THIS — Annual fee kitni hai yahan likhein",
+    "pricing_info": "Pricing season aur time ke hisaab se update hoti hai. Manager aapko best offer ke saath contact karenge.",
+    "hm_10_log_honge_mujhe_club_chahiye": "FILL_THIS — Is sawal ka jawab yahan likhein"
+  },
+  "facilities": [
+    "FILL_THIS — Club ki facilities list yahan likhein"
+  ],
+  "services": [
+    "FILL_THIS — Club ki services list yahan likhein"
+  ]
+}

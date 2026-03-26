@@ -1,0 +1,15 @@
+node_modules/
+.env
+**/.env
+.wwebjs_auth/
+**/.wwebjs_auth/
+whatsapp_auth/
+**/whatsapp_auth/
+chat_history/
+**/chat_history/
+**/__pycache__/
+*.pyc
+init_output.json
+.wwebjs_cache/
+**/.wwebjs_cache/
+*.dmp
