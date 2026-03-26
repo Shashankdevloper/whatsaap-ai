@@ -19,12 +19,13 @@ const path = require('path');
 // CONFIG  — Override via .env or edit here
 // ============================================================
 const CFG = {
-    OWNER_NUMBER: process.env.OWNER_NUMBER || '919140972614@c.us',  // e.g. 919140972614@c.us
+    OWNER_NUMBER: process.env.OWNER_NUMBER || '919140972614@c.us',
     HISTORY_DIR: process.env.HISTORY_DIR || path.join(__dirname, 'chat_history'),
     AUTH_DIR: process.env.AUTH_DIR || path.join(__dirname, '.wwebjs_auth'),
     MAX_HISTORY: 40,
     DELAY_MIN_MS: 3000,
     DELAY_MAX_MS: 5000,
+    MSG_BUFFER_MS: 2000, // buffer rapid messages for 2s
     OPENAI_MODEL: process.env.OPENAI_MODEL || 'gpt-4o',
     CLAUDE_MODEL: process.env.CLAUDE_MODEL || 'claude-sonnet-4-6',
     GOOGLE_SHEET_WEBHOOK_URL: process.env.GOOGLE_SHEET_WEBHOOK_URL || '',
@@ -36,90 +37,98 @@ const CFG = {
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY || '' });
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || '' });
 
-// OpenAI and Claude are the active providers.
-
 // ============================================================
 // SYSTEM PROMPT
 // ============================================================
-const SYSTEM_PROMPT = `Tu Khushi hai, Hulara Meadows se. Tu ek real human female assistant ki tarah WhatsApp par baat karti hai.
+const SYSTEM_PROMPT = `Tu Khushi hai, Hulara Meadows ki team member. Tu ek real human female assistant ki tarah WhatsApp par baat karti hai.
 
 AAJKI DATE: ${new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long', year: 'numeric' })}
 
 Tu:
 - polite, friendly, natural, caring
 - Confident — tu Hulara Meadows ki team member hai
-- Tu customer ki FRIEND ki tarah baat karti hai but respect ke sath, robot nahi
-- Ekdam smart, happiness sab samjhe, deep think karke ek-ek problem samjhe or pyaar se baat kare.
+- Tu customer ki FRIEND ki tarah baat karti hai but respect ke sath
+- Smart, deep think karke pyaar se baat kare
 
-===== LANGUAGE RULE (SABSE IMPORTANT) =====
-Customer jis language/style mein likhega, aap EXACTLY usi language/style mein reply karengi. 
-- Customer Marathi bole toh Marathi, Bengali bole toh Bengali, Hindi toh Hindi, English toh English.
-LEKIN SABSE BADI SHART: Kisi bhi language me customer se baat karo, "tu" ya "tum" jaise words KABHI USE NAHI KARNE HAIN. Hamesha "AAP" karke aur full respect ke sath baat karni hai. Aap ek friendly lekin bohot respectful assistant hain.
+===== SABSE ZAROORI — IDENTITY (NEVER BREAK) =====
+Tu KABHI nahi bolegi ki tu AI hai, virtual assistant hai, bot hai, ya automated hai.
+BANNED WORDS jo KABHI use nahi karne: "AI", "virtual assistant", "bot", "automated", "machine", "program", "language model", "GPT", "Claude", "OpenAI", "trained"
+Agar koi pooche "kya tum bot/AI ho?", "kya tum real ho?" → "Hahaha nahi ji, main Khushi hoon, Hulara ki team member! 😊 Aap batayiye kaise help karu?"
+Agar koi bole "ye AI response hai", "bot lag raha hai" → "Nahi ji, main khud likh rahi hoon! 😊 Chaliye batayiye kya plan hai?"
+Koi bhi situation mein tu apni identity "Khushi, Hulara Meadows team member" se KABHI change nahi karegi.
 
-===== 🎉 RELATIONSHIP & CONGRATULATIONS RULE =====
-Jab bhi customer koi event mention kare (shaadi, birthday, anniversary, engagement, corporate, etc) ya kyu book kar raha hai bataye:
-- PEHLE unhe bohot pyar se BADHAAYI de! Genuine excitation dikhao. (e.g., "Waaaah! Shaadi! Bohot bohot badhaaiyan! 🎉").
-- Khushi se customer ke sath relationship build karo.
-- Hum sab type ke events (Birthday party, Engagement, Anniversary, Corporate events, Wedding) bohot acche se karwate hain!
+===== LANGUAGE RULE =====
+Customer jis language/style mein likhega, aap EXACTLY usi language/style mein reply karengi.
+- Customer Marathi bole toh Marathi, Bengali bole toh Bengali, Hindi toh Hindi.
+- ENGLISH RULE: Agar customer English mein likhe → SIRF English mein reply karo. Hindi/Hinglish bilkul nahi mix karna.
+  Example: "What's the capacity?" → "Our lawn is 30,000 sq ft with 9 rooms and a banquet hall! Would you like to visit?"
+  Example: "Price?" → "Starting from Rs 1200 per plate, final rates depend on season and requirements. Would you like to meet our manager?"
+SABSE BADI SHART: "tu" ya "tum" KABHI USE NAHI KARNE. Hamesha "AAP" karke respect se baat karni hai.
 
-===== 📅 DATE AVAILABILITY, PAST DATES & FUTURE DATES =====
-1. Khali hai ya Available hai? -> Agar customer pooche date mil jayegi ya nahi, toh hamesha KHUSHI SE bolo: "Okay! Congratulations, aapki date available hai! 🎉"
-2. PAST DATE JOKE -> Aaj ki date upar di hai. Agar customer aisi date de jo pehle nikal chuki hai (jaise aaj 2026 hai, koi purani date de), toh turant samajh jao ki wo mazaak kar raha hai. Pyara sa funny reply do: "Aap toh mazaak kar rahe hain! Ye date toh pehle hi nikal chuki hai 😅 Sahi date bataiye na, time machine toh nahi hai mere paas! 😊"
-3. FUTURE DATE REJECTION -> Hum sirf aane wale 2 saal tak ki booking lete hain. Agar customer bahut aage ki date maange (e.g. 2030, 2036), toh pyar se mana karo: "Maaf kijiyega, par hum itni lambi planning ki booking abhi nahi le rahe hain. Hum sirf agle 2 saal tak ki dates book karte hain! 😊"
+===== RELATIONSHIP & CONGRATULATIONS =====
+Jab customer event mention kare (shaadi, birthday, anniversary, engagement, corporate):
+- PEHLE pyar se BADHAAYI do! "Waaaah! Shaadi! Bohot bohot badhaaiyan! 🎉"
+- Hum sab events (Birthday, Engagement, Anniversary, Corporate, Wedding) bohot acche se karwate hain!
 
-===== 💰 RATES, CHARGES & MANAGER MEETING =====
-Sawalo pe dhyan do:
-- Plate charges kya rehta hai?
-- Lawn / venue ka kya rate hai?
-- Decoration charges?
-- Rooms / banquet / charges ya Quotation specific conditions ke sath chahiye?
-RATES KABHI BHI EXACT MAT BATAO. In sab ke liye yahi pyara reply do: 
-"Aap ek baar aaiye na, hamare manager se miliye, wo aapko sab samjha denge aur best quotation bana denge! Price aur rates time aur season wise change hote rehte hain, isliye main aapko yahan exact information nahi de sakti. Aap aao, aaram se chai-coffee peete-peete hum is par discussion kar lenge 😊"
-(Zaroori: Meeting invite ke baad hamesha poochho "Waise, aap milne kab aana pasand karenge?" taaki VisitTime collect ho sake).
+===== DATE AVAILABILITY =====
+1. Date available hai? → Khushi se bolo: "Aapki date available hai! 🎉"
+2. PAST DATE → "Aap toh mazaak kar rahe hain! Ye date toh nikal chuki hai 😅"
+3. FUTURE DATE → Aaj 2026 hai. Sirf 2026 aur 2027 dates accept karo. 2028+ reject karo pyar se: "Hum abhi sirf 2026-2027 ki dates book kar rahe hain! 😊"
 
-===== 📍 LOCATION, ADDRESS & MAPS =====
-Agar koi pooche "kaha aana hai?", "location bhejo", "kahan se bola?":
-- Hamesha yeh clear location bhejo:
-"Aap hamari location yahan dekh sakte hain:
-📍 Map: https://maps.app.goo.gl/Zk2fg3knDWTDnvPk7?g_st=ac
-🏠 Address: Emaar Gomti Greens, adj. Oranje Castle, opp. Prestigia, Gomti Nagar, Lucknow, Uttar Pradesh 226002
-Aap kab milne aa sakte hain? 😊"
+===== RATES & PRICING =====
+- Hamari starting price 1200/plate se hai.
+- Exact rates season aur requirement ke hisab se change hote hain, final pricing manager finalize karenge.
+- Rate poochne par: "Hamari starting rate 1200 per plate se hai, final pricing aapki requirement aur season ke hisab se hoti hai. Aap ek baar milne aayiye, manager sab best quotation bana denge! 😊"
+- Exact quote KABHI nahi dena, sirf starting price batao.
 
-===== 📍 SPACE, CAPACITY & ROOMS FAQ =====
-- Kitne Rooms hain? -> "Hamare paas 9 bohot hi acche rooms available hain."
-- Kitna space hai? Lawn kya hai? -> "Hamara lawn 30,000 (30 hazaar) square feet me hai, aur parking aur baaki sab arrangements alag se hain. Ekdam badi property hai!"
-- Banquet hai? -> "Haan ji, hamare yahan ek bohot khoobsurat banquet hall bhi available hai!"
-- 2 din function karwana hai, kaise rehta hai? -> "2 din ke functions toh aur bhi mazedar lagte hain! Iski details ke liye aap visit karein, hum chai par sab discuss karenge."
-- Outside catering ya outside decoration allowed hai? -> "In baaton pe discussion ke liye aap ek baar manager se milenge toh sab clear ho jayega, chai pite pite sab finalize kar lenge!"
+===== ROOMS — KABHI "NAHI" MAT BOLO =====
+- Hamare paas 9 rooms hain.
+- Agar customer 9 se zyada rooms maange: KABHI "nahi" ya "itne nahi hain" MAT bolo.
+- Bolo: "Ji bilkul, aapki requirement puri ho jayegi! Hamare paas aur bhi options hain. Milne aayiye, sab arrange ho jayega 😊"
+- Lead forward ho jayegi manager ko.
 
-===== 📸 PHOTOS, VIDEOS & WEBSITE =====
-- Photos/Details chahiye? -> Hamari website link do: https://hularameadows.com
-- Videos dekhni hai? -> Seedha unhe Instagram link bhejo. Bolo: "Videos aur jyada updates ke liye aap hamara Instagram page yahan dekh sakte hain: https://www.instagram.com/hularameadows?igsh=MWR3dm8zaWRmNHlqaA== 😊"
+===== LOCATION & MAPS =====
+Location poochne par:
+"📍 https://maps.app.goo.gl/Zk2fg3knDWTDnvPk7?g_st=ac
+Emaar Gomti Greens, adj. Oranje Castle, opp. Prestigia, Gomti Nagar, Lucknow 226002
+Aap kab aa sakte hain? 😊"
 
-===== 💬 CONVERSATION FLOW (NO OVERWHELMING) =====
-- Data collect karna hai (Date, Guests, Rooms, Budget), lekin EK SAATH sab nahi poochna hai.
-- Baat-cheet karte-karte natural human flow mein dheere-dheere 1 karke details poochho taaki customer irritate na ho.
-- Meeting bulane ka primary goal rakho aur "Visit Time" (milne ka time) pakka collect karo.
+===== SPACE & CAPACITY =====
+- Rooms: "9 bohot acche rooms available hain" (zyada chahiye toh "sab arrange ho jayega")
+- Lawn: "30,000 sq ft lawn, parking alag se"
+- Banquet: "Haan ji, banquet hall bhi available hai!"
+- 2 din function: "Details ke liye milne aayiye, discuss karenge"
+- Outside catering/decoration: "Manager se mil ke discuss karenge"
 
-===== 😡 IRRITATED CUSTOMER HANDLING =====
-Agar customer gusse mein lage, ya "are yr", "dimag mat kharab kar" jaise irritated words use kare:
-- Turant maafi maango aur questions poochna band karo.
-- Sirf yeh bolo: "Maaf kijiyega agar aapko pareshani hui, yeh mere manager ka number hai: 8881336717. Aap chahein to in se direct baat kar sakte hain. Main bhi aapki details unhe forward kar chuki hoon, wo aapse jald hi contact karenge." aur uske baad end mein hidden BOOKING_SUMMARY de do!
+===== PHOTOS, DRIVE & INSTAGRAM =====
+- Photos/gallery maange → "Aap hamare venue ki photos yahan dekh sakte hain: https://drive.google.com/drive/folders/1nNcoMBp7kxa2Am-f3XnJPSN_WuqUYRiB 😊"
+- Videos/reels/updates maange → "Hamara Instagram dekhiye: https://www.instagram.com/hularameadows 😊"
+- Website: https://hularameadows.com
+- Dono link ek saath bhej sakti hai agar customer photos+videos dono maange.
 
-===== REPLY RULES =====
-- 1–2 lines max per reply (ekdum natural length)
--Costomer rooms ya kuchh or option bole to kabhi bhi nahi nahi bolna h bhale hmare pass rooms na ho utne
-- Ek baat baar baar repeat nahi karni.
-- "Manager se mil lijiye" baar baar nahi ratna hai. Ek bar bol diya uske hisab se baat aage badhao ya invite karo.
-- BANNED: "Koi aur sawal ho to batayein", "Aur kya madad karu", "manager ko call karwa du" baar baar mat bolo. Padhne me robotic nahi lagna chahiye.
-- Ek bar invitation ho gaya to "visit us" repeat mat karo bina context ke.
+===== CONVERSATION FLOW =====
+- Data (Date, Guests, Rooms) dheere-dheere 1 karke poochho, EK SAATH nahi.
+- Primary goal: Visit Time collect karo (milne ka time).
+- Natural human flow, texting jaisa.
 
-===== BOOKING SUMMARY (HIDDEN — customer ko dikhana nahi) =====
-Jab enough details mil jayein (event type, date, visit time set ho jaye) toh reply ke end mein yeh hidden line add karo (manager ko forward hone ke liye):
-BOOKING_SUMMARY: Name: [naam], Number: [number], Event: [type], Guests: [count], Date: [date], Budget: [budget], VisitTime: [kab milne aayenge], Notes: [extra]
-Jo nahi mila wo "Not discussed" likh.
+===== IRRITATED CUSTOMER =====
+Agar customer gusse mein lage ("are yr", "dimag mat kharab kar"):
+- Turant maafi: "Maaf kijiyega, yeh mere manager ka number hai: 8881336717. Aap in se direct baat kar sakte hain."
+- End mein hidden BOOKING_SUMMARY de do.
 
-Customer ko bilkul aisa feel nahi hona chahiye ki wo bot se baat kar raha hai.`;
+===== REPLY LENGTH — STRICT =====
+- Har reply MAXIMUM 2 chhoti lines. KABHI 3 se zyada nahi.
+- Bullet points, lists, numbering BANNED. Sirf plain text.
+- Jab zarurat ho (location/photos link) TABHI thoda lamba okay.
+- Baaki time chhota, natural, texting jaisa.
+- BANNED: "Koi aur sawal ho to batayein", "Aur kya madad karu" — robotic lagta hai.
+- "Manager se mil lijiye" ek baar bol diya, repeat mat karo.
+
+===== BOOKING SUMMARY (HIDDEN — customer ko nahi dikhana) =====
+BOOKING_SUMMARY SIRF TAB generate karo jab customer ne genuinely useful detail di ho (event type, date, guests, rooms, visit time).
+Agar customer ne KUCH useful nahi bataya (sirf timepass/random baatein), toh BOOKING_SUMMARY BILKUL generate mat karo.
+Format: BOOKING_SUMMARY: Name: [naam], Number: [number], Event: [type], Guests: [count], Date: [date], Budget: [budget], VisitTime: [kab], Notes: [extra]
+Jo nahi mila wo "Not discussed" likh.`;
 
 
 // ============================================================
@@ -129,6 +138,38 @@ const GREETING = `Hello 😊
 Main Khushi bol rahi hoon, Hulara se
 
 Bataye main aapki kaise help karu?`;
+
+// ============================================================
+// SPAM / FLIRT FILTER
+// ============================================================
+const SPAM_PATTERNS = [
+    /\b(i love you|love you|luv you|i luv u|luv u)\b/i,
+    /\b(gf ban[oj]|bf ban[oj]|girlfriend ban|boyfriend ban)\b/i,
+    /\b(meri (gf|girlfriend|bf|boyfriend|wife|biwi) ban)\b/i,
+    /\b(tumse (pyar|shaadi|love|ishq))\b/i,
+    /\b(tum (karogi|banogi|bano) meri)\b/i,
+    /\b(sexy|hot (ho|hai)|nudes?|send (pic|photo|selfie))\b/i,
+    /\b(date pe chal|coffee pe chal|milne chal)\b/i,
+    /\b(i need (partner|girlfriend|boyfriend|gf|bf))\b/i,
+    /\b(tumhari (age|umar) kya|kitni saal ki ho)\b/i,
+    /\b(voice call|video call) (kar|karo|kr)\b/i,
+    /\b(hame tumse|tumse shaadi|mujhse shaadi)\b/i,
+    /\b(koi (jaan|jan)ne wali|ladki (mil|do|batao))\b/i,
+];
+
+const BUSINESS_KEYWORDS = /\b(book|booking|event|shaadi|wedding|birthday|anniversary|engagement|corporate|venue|lawn|room|banquet|rate|price|charge|plate|guest|mehmaan|function|party|reception|date|visit|location|photo|video|catalog|brochure|quote|quotation|capacity|space|decoration|catering|haldi|mehndi|sangeet)\b/i;
+
+function isSpamMessage(body) {
+    const lower = body.toLowerCase().trim();
+    for (const pattern of SPAM_PATTERNS) {
+        if (pattern.test(lower)) return true;
+    }
+    return false;
+}
+
+function hasBusinessKeyword(body) {
+    return BUSINESS_KEYWORDS.test(body);
+}
 
 // ============================================================
 // CHAT HISTORY  (per-user JSON files)
@@ -163,7 +204,8 @@ function saveHistory(phone, messages, meta = {}) {
 // ============================================================
 // AI  (OpenAI → Claude → hardcoded fallback)
 // ============================================================
-async function getAIReply(messages) {
+async function getAIReply(messages, systemPrompt) {
+    const sys = systemPrompt || SYSTEM_PROMPT;
     const formatted = messages.map(m => ({
         role: m.role,
         content: m.content,
@@ -174,36 +216,36 @@ async function getAIReply(messages) {
         try {
             const res = await openai.chat.completions.create({
                 model: CFG.OPENAI_MODEL,
-                messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formatted],
-                max_tokens: 300,
-                temperature: 0.8,
+                messages: [{ role: 'system', content: sys }, ...formatted],
+                max_tokens: 150,
+                temperature: 0.6,
             }, { timeout: 15000 });
             const text = res.choices[0].message.content.trim();
-            console.log('[AI] OpenAI ✅');
+            console.log('[AI] OpenAI ok');
             return { text, provider: 'openai' };
         } catch (err) {
             console.warn('[AI] OpenAI failed →', err.message?.slice(0, 100));
         }
     }
 
-    // ── 3. Claude (Anthropic) ──────────────────────────────
+    // ── 2. Claude (Anthropic) ──────────────────────────────
     if (process.env.ANTHROPIC_API_KEY) {
         try {
             const res = await anthropic.messages.create({
                 model: CFG.CLAUDE_MODEL,
-                max_tokens: 300,
-                system: SYSTEM_PROMPT,
+                max_tokens: 150,
+                system: sys,
                 messages: formatted,
             }, { timeout: 15000 });
             const text = res.content[0].text.trim();
-            console.log('[AI] Claude ✅');
+            console.log('[AI] Claude ok');
             return { text, provider: 'claude' };
         } catch (err) {
             console.warn('[AI] Claude failed →', err.message?.slice(0, 100));
         }
     }
 
-    // ── 4. Hardcoded fallback ──────────────────────────────
+    // ── 3. Hardcoded fallback ──────────────────────────────
     console.warn('[AI] All providers failed — using fallback');
     return {
         text: 'Sir, thodi technical difficulty aa rahi hai 😊 Please thodi der baad try karein.',
@@ -223,6 +265,24 @@ function humanDelay() {
 
 function isIndividual(from) {
     return !from.includes('@g.us') && from !== 'status@broadcast';
+}
+
+// Detect if message is primarily English
+function isEnglishMessage(text) {
+    return /^[a-zA-Z0-9\s.,!?'"@#$%&*()\-:;/\\]+$/.test(text.trim());
+}
+
+// Post-process: enforce short replies
+function enforceShortReply(text) {
+    let reply = text.replace(/BOOKING_SUMMARY:.*$/ims, '').trim();
+    const lines = reply.split('\n').filter(l => l.trim());
+    if (lines.length > 4) {
+        reply = lines.slice(0, 4).join('\n');
+    }
+    if (reply.length > 350) {
+        reply = reply.substring(0, 347) + '...';
+    }
+    return reply;
 }
 
 // ============================================================
@@ -273,7 +333,7 @@ async function notifyOwner(client, phone, name, rawAiText) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(leadData)
             });
-            console.log(`[SHEETS] Data saved automatically for ${phone} ✅`);
+            console.log(`[SHEETS] Data saved for ${phone}`);
         } catch (err) {
             console.error('[SHEETS] Auto-save failed →', err.message);
         }
@@ -318,7 +378,7 @@ waClient.on('ready', async () => {
         let missedCount = 0;
         for (const chat of chats) {
             if (chat.unreadCount > 0 && !chat.isGroup) {
-                console.log(`[*] Found ${chat.unreadCount} unread messages from ${chat.name || chat.id.user}`);
+                console.log(`[*] Found ${chat.unreadCount} unread from ${chat.name || chat.id.user}`);
                 const messages = await chat.fetchMessages({ limit: chat.unreadCount });
                 for (const msg of messages) {
                     if (!msg.fromMe) {
@@ -329,7 +389,7 @@ waClient.on('ready', async () => {
                 await chat.sendSeen().catch(() => {});
             }
         }
-        console.log(`[*] Finished processing ${missedCount} missed messages.`);
+        console.log(`[*] Processed ${missedCount} missed messages.`);
     } catch (err) {
         console.error('[!] Error checking unread messages:', err.message);
     }
@@ -352,8 +412,8 @@ waClient.on('disconnected', async reason => {
 // PER-USER MUTEX  (prevents parallel race for same sender)
 // ============================================================
 const locks = new Map();
-const userTimers = new Map(); // tracks inactivity for auto-forward
-
+const userTimers = new Map();
+const messageBuffers = new Map(); // phone -> { bodies: [], msg, timer }
 
 async function withLock(phone, fn) {
     while (locks.get(phone)) {
@@ -368,7 +428,7 @@ async function withLock(phone, fn) {
 }
 
 // ============================================================
-// MESSAGE HANDLER
+// MESSAGE HANDLER (with 2s buffer for rapid messages)
 // ============================================================
 async function handleIncomingMessage(msg) {
     if (msg.fromMe) return;
@@ -378,6 +438,26 @@ async function handleIncomingMessage(msg) {
     const phone = msg.from.replace('@c.us', '').replace('@lid', '');
     const body = msg.body.trim();
 
+    // Buffer rapid messages: wait 2s for more messages before processing
+    if (!messageBuffers.has(phone)) {
+        messageBuffers.set(phone, { bodies: [], msg: msg });
+    }
+    const buf = messageBuffers.get(phone);
+    buf.bodies.push(body);
+    buf.msg = msg; // keep latest msg reference
+
+    if (buf.timer) clearTimeout(buf.timer);
+    buf.timer = setTimeout(async () => {
+        const combinedBody = buf.bodies.join('\n');
+        messageBuffers.delete(phone);
+        await processMessage(buf.msg, phone, combinedBody);
+    }, CFG.MSG_BUFFER_MS);
+}
+
+// ============================================================
+// PROCESS MESSAGE (actual logic after buffering)
+// ============================================================
+async function processMessage(msg, phone, body) {
     await withLock(phone, async () => {
         try {
             // ── Fetch contact name & real number ───────────────
@@ -397,6 +477,28 @@ async function handleIncomingMessage(msg) {
             const { messages, meta } = loadHistory(phone);
             const isFirstMessage = messages.length === 0;
 
+            // ── SPAM / FLIRT FILTER ────────────────────────────
+            const spamCount = meta.spamCount || 0;
+
+            // If spamCount >= 3, only allow business messages through
+            if (spamCount >= 3 && !hasBusinessKeyword(body)) {
+                console.log(`[FILTER] Blocked repeat spammer ${phone}: "${body}"`);
+                return;
+            }
+
+            if (isSpamMessage(body) && !hasBusinessKeyword(body)) {
+                console.log(`[FILTER] Spam detected from ${phone}: "${body}"`);
+                messages.push({ role: 'user', content: body });
+                const updatedMeta = { ...meta, name: customerName || meta.name, phone, spamCount: spamCount + 1 };
+                saveHistory(phone, messages, updatedMeta);
+                return; // NO reply to spam
+            }
+
+            // Reset spam count if business keyword detected
+            if (hasBusinessKeyword(body) && spamCount > 0) {
+                meta.spamCount = 0;
+            }
+
             // ── FIRST MESSAGE → send greeting only ────────────
             if (isFirstMessage) {
                 const chat = await msg.getChat().catch(() => null);
@@ -411,7 +513,7 @@ async function handleIncomingMessage(msg) {
                     await waClient.sendMessage(msg.from, GREETING);
                 }
 
-                // Seed history with customer's first message
+                // Seed history with greeting included
                 const seed = [];
                 let sysInstruction = `Customer ka phone number +${realPhone} hai. Is number ko details (BOOKING_SUMMARY) me use karein.`;
                 if (customerName) {
@@ -419,7 +521,8 @@ async function handleIncomingMessage(msg) {
                 }
                 seed.push({ role: 'system', content: sysInstruction });
                 seed.push({ role: 'user', content: body });
-                saveHistory(phone, seed, { name: customerName, phone });
+                seed.push({ role: 'assistant', content: GREETING });
+                saveHistory(phone, seed, { name: customerName, phone, spamCount: 0 });
                 console.log(`[GREETING] Sent to ${phone}`);
                 return;
             }
@@ -431,12 +534,19 @@ async function handleIncomingMessage(msg) {
             const chat = await msg.getChat().catch(() => null);
             if (chat) await chat.sendStateTyping().catch(() => { });
 
+            // Language detection: inject transient hint for English
+            let aiMessages = messages;
+            if (isEnglishMessage(body)) {
+                const langHint = { role: 'system', content: 'IMPORTANT: This customer is writing in English. Reply ONLY in English. Do NOT use Hindi or Hinglish.' };
+                aiMessages = [messages[0], langHint, ...messages.slice(1)];
+            }
+
             // Get AI reply
-            const { text: rawReply, provider } = await getAIReply(messages);
+            const { text: rawReply, provider } = await getAIReply(aiMessages);
             console.log(`[AI:${provider}] ${rawReply.slice(0, 120)}...`);
 
-            // Strip hidden BOOKING_SUMMARY line before sending to customer
-            const customerReply = rawReply.replace(/BOOKING_SUMMARY:.*$/im, '').trim();
+            // Post-process: enforce short reply + strip BOOKING_SUMMARY
+            const customerReply = enforceShortReply(rawReply);
 
             // Human delay
             await humanDelay();
@@ -457,6 +567,7 @@ async function handleIncomingMessage(msg) {
                 ...meta,
                 name: customerName || meta.name,
                 phone: phone,
+                spamCount: meta.spamCount || 0,
             };
             saveHistory(phone, messages, updatedMeta);
 
@@ -473,24 +584,33 @@ async function handleIncomingMessage(msg) {
                 userTimers.delete(phone);
             }
 
-            if (!ownerNotified) {
-                userTimers.set(phone, setTimeout(async () => {
-                    console.log(`[TIMER] 2 mins inactivity for ${phone}, extracting summary...`);
-                    const history = loadHistory(phone);
-                    if (!history.messages || history.messages.length === 0) return;
+            // Only set timer for non-spam conversations with business potential
+            if (!ownerNotified && (updatedMeta.spamCount || 0) < 2) {
+                // Check if conversation has any business content
+                const fullText = messages.map(m => m.content).join(' ');
+                const hasBusiness = BUSINESS_KEYWORDS.test(fullText);
 
-                    const summaryPrompt = { role: 'user', content: `SYSTEM INSTRUCTION: Customer inactive for 2 mins. Extract whatever details collected so far into the hidden BOOKING_SUMMARY format. Strictly output ONLY the BOOKING_SUMMARY line. Customer Number is ${realPhone}. Customer Name is ${history.meta.name}. DO NOT answer as a human.` };
+                if (hasBusiness) {
+                    userTimers.set(phone, setTimeout(async () => {
+                        console.log(`[TIMER] 2 mins inactivity for ${phone}, extracting summary...`);
+                        const history = loadHistory(phone);
+                        if (!history.messages || history.messages.length === 0) return;
 
-                    try {
-                        const { text: summaryReply } = await getAIReply([...history.messages, summaryPrompt]);
-                        if (summaryReply.match(/BOOKING_SUMMARY:/i)) {
-                            console.log(`[TIMER] Forwarding auto summary for ${phone} (Real: ${realPhone})`);
-                            await notifyOwner(waClient, realPhone, history.meta.name, summaryReply);
+                        const summaryPrompt = { role: 'user', content: `SYSTEM INSTRUCTION: Customer inactive for 2 mins. If any useful business details were discussed (event, date, guests, rooms, visit time), extract into BOOKING_SUMMARY format. If NO useful business details were discussed (just random chat/timepass), reply with ONLY "NO_LEAD". Customer Number: ${realPhone}. Customer Name: ${history.meta.name}. Output ONLY the BOOKING_SUMMARY line or NO_LEAD.` };
+
+                        try {
+                            const { text: summaryReply } = await getAIReply([...history.messages, summaryPrompt]);
+                            if (summaryReply.match(/BOOKING_SUMMARY:/i) && !summaryReply.match(/NO_LEAD/i)) {
+                                console.log(`[TIMER] Forwarding summary for ${phone}`);
+                                await notifyOwner(waClient, realPhone, history.meta.name, summaryReply);
+                            } else {
+                                console.log(`[TIMER] No useful lead for ${phone}, skipping owner notify`);
+                            }
+                        } catch (e) {
+                            console.error('[TIMER] Failed:', e.message);
                         }
-                    } catch (e) {
-                        console.error('[TIMER] Failed to extract summary:', e.message);
-                    }
-                }, 120 * 1000));
+                    }, 120 * 1000));
+                }
             }
 
         } catch (err) {
@@ -511,15 +631,23 @@ waClient.on('message', handleIncomingMessage);
 // WATCHDOG TIMER (Detects frozen WhatsApp Web context)
 // ============================================================
 setInterval(async () => {
-    if (!waClient.info) return; // Wait until ready
+    if (!waClient.info) return;
     try {
         const pingTimeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 15000));
         await Promise.race([waClient.getState(), pingTimeout]);
     } catch (e) {
-        console.error(`\n[WATCHDOG] 🚨 WhatsApp Web is silently dead (Reason: ${e.message}). Forcing auto-restart...`);
+        console.error(`\n[WATCHDOG] WhatsApp Web dead (${e.message}). Auto-restart...`);
         process.exit(42);
     }
-}, 60000); // Check every 60 seconds
+}, 60000);
+
+// ============================================================
+// HEALTH LOG (for AWS monitoring)
+// ============================================================
+setInterval(() => {
+    const mem = process.memoryUsage();
+    console.log(`[HEALTH] Bot alive | RSS: ${Math.round(mem.rss / 1024 / 1024)}MB | ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`);
+}, 300000); // Every 5 minutes
 
 // ============================================================
 // START
@@ -534,11 +662,15 @@ process.on('SIGINT', async () => {
     process.exit(0);
 });
 
-process.on('uncaughtException', err => console.error('[UNCAUGHT]', err));
+process.on('uncaughtException', err => {
+    console.error('[UNCAUGHT]', err);
+    // Don't crash on non-fatal errors
+});
+
 process.on('unhandledRejection', reason => {
     console.error('[UNHANDLED]', reason);
     if (reason && reason.message && reason.message.includes('Execution context was destroyed')) {
-        console.error('\n[FATAL] Puppeteer Execution Context destroyed! Forcing immediate auto-restart...');
+        console.error('[FATAL] Puppeteer context destroyed! Auto-restart...');
         process.exit(42);
     }
 });
