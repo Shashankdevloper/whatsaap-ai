@@ -405,7 +405,7 @@ waClient.on('disconnected', async reason => {
     setTimeout(() => {
         console.log('[WA] Reconnecting...');
         waClient.initialize();
-    }, 6000);
+    }, 3000);
 });
 
 // ============================================================
