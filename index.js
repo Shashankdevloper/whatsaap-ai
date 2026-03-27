@@ -347,6 +347,7 @@ const waClient = new Client({
     authStrategy: new LocalAuth({ dataPath: CFG.AUTH_DIR }),
     puppeteer: {
         headless: true,
+        protocolTimeout: 60000,
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
