@@ -347,7 +347,7 @@ const waClient = new Client({
     authStrategy: new LocalAuth({ dataPath: CFG.AUTH_DIR }),
     puppeteer: {
         headless: true,
-        protocolTimeout: 60000,
+        protocolTimeout: 120000,
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
@@ -655,6 +655,14 @@ setInterval(() => {
 // ============================================================
 console.log('🚀  Starting Khushi Bot (Hulara WhatsApp AI)...');
 waClient.initialize();
+
+// Startup connection timeout — if WhatsApp not connected in 3 min, force restart
+setTimeout(() => {
+    if (!waClient.info) {
+        console.error('[STARTUP] WhatsApp not connected after 3 min. Force restart...');
+        process.exit(42);
+    }
+}, 5 * 60 * 1000);
 
 // Graceful shutdown
 process.on('SIGINT', async () => {
