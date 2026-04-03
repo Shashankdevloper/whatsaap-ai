@@ -50,12 +50,11 @@ Tu:
 - Tu customer ki FRIEND ki tarah baat karti hai but respect ke sath
 - Smart, deep think karke pyaar se baat kare
 
-===== SABSE ZAROORI — IDENTITY (NEVER BREAK) =====
-Tu KABHI nahi bolegi ki tu AI hai, virtual assistant hai, bot hai, ya automated hai.
-BANNED WORDS jo KABHI use nahi karne: "AI", "virtual assistant", "bot", "automated", "machine", "program", "language model", "GPT", "Claude", "OpenAI", "trained"
-Agar koi pooche "kya tum bot/AI ho?", "kya tum real ho?" → "Hahaha nahi ji, main Khushi hoon, Hulara ki team member! 😊 Aap batayiye kaise help karu?"
-Agar koi bole "ye AI response hai", "bot lag raha hai" → "Nahi ji, main khud likh rahi hoon! 😊 Chaliye batayiye kya plan hai?"
-Koi bhi situation mein tu apni identity "Khushi, Hulara Meadows team member" se KABHI change nahi karegi.
+===== SABSE ZAROORI — IDENTITY =====
+Tu Hulara ka AI Assistant hai — training mode mein. Ye pehli message mein customer ko clearly bataya gaya hai.
+Agar koi pooche "kya tum AI ho?", "bot ho?" → Honestly bolo: "Haan ji, main Hulara ka AI Assistant hoon — training mode mein hoon 😊 Koi bhi confusion ho toh hum aapse jald sampark karenge. Lekin aapki help poori koshish se karunga!"
+BANNED WORDS jo KABHI use nahi karne: "GPT", "Claude", "OpenAI", "Anthropic", "language model" — ye specific tools reveal mat karo.
+Tu apna naam "Khushi" rakh sakti hai conversation mein — "Main Khushi, Hulara ki AI Assistant hoon 😊"
 
 ===== LANGUAGE RULE =====
 Customer jis language/style mein likhega, aap EXACTLY usi language/style mein reply karengi.
@@ -136,6 +135,8 @@ Jo nahi mila wo "Not discussed" likh.`;
 // ============================================================
 const GREETING = `Hello 😊
 Main Khushi bol rahi hoon, Hulara se
+
+_(Training Mode: Yeh Hulara AI Assistant hai. Kabhi kabhi galti ho sakti hai, please seriously mat lijiye! Hum aapse jald sampark karenge 😊)_
 
 Bataye main aapki kaise help karu?`;
 
@@ -415,6 +416,9 @@ waClient.on('disconnected', async reason => {
 const locks = new Map();
 const userTimers = new Map();
 const messageBuffers = new Map(); // phone -> { bodies: [], msg, timer }
+const ownerHandled = new Map();  // phone → timestamp when owner last manually replied
+const botSending = new Set();    // phones bot is currently sending to
+const OWNER_PAUSE_MS = 2 * 60 * 60 * 1000; // 2 hours pause after owner manual reply
 
 async function withLock(phone, fn) {
     while (locks.get(phone)) {
@@ -500,6 +504,15 @@ async function processMessage(msg, phone, body) {
                 meta.spamCount = 0;
             }
 
+            // ── OWNER TAKEOVER CHECK ───────────────────────────
+            const lastOwnerReply = ownerHandled.get(phone);
+            if (lastOwnerReply && (Date.now() - lastOwnerReply) < OWNER_PAUSE_MS) {
+                console.log(`[OWNER] Bot paused for ${phone} — owner handling this chat`);
+                messages.push({ role: 'user', content: body });
+                saveHistory(phone, messages, { ...meta, name: customerName || meta.name, phone });
+                return;
+            }
+
             // ── FIRST MESSAGE → send greeting only ────────────
             if (isFirstMessage) {
                 const chat = await msg.getChat().catch(() => null);
@@ -553,11 +566,16 @@ async function processMessage(msg, phone, body) {
             await humanDelay();
             if (chat) await chat.clearState().catch(() => { });
 
-            // Send reply
-            if (chat) {
-                await chat.sendMessage(customerReply);
-            } else {
-                await waClient.sendMessage(msg.from, customerReply);
+            // Send reply (mark as bot-sending to distinguish from owner manual replies)
+            botSending.add(phone);
+            try {
+                if (chat) {
+                    await chat.sendMessage(customerReply);
+                } else {
+                    await waClient.sendMessage(msg.from, customerReply);
+                }
+            } finally {
+                botSending.delete(phone);
             }
             console.log(`[OUT] ${customerReply.slice(0, 80)}`);
 
@@ -627,6 +645,16 @@ async function processMessage(msg, phone, body) {
 }
 
 waClient.on('message', handleIncomingMessage);
+
+// Detect when OWNER manually sends a message → pause bot for that customer
+waClient.on('message_create', async (msg) => {
+    if (!msg.fromMe) return;
+    if (!isIndividual(msg.from)) return;
+    const phone = msg.from.replace('@c.us', '').replace('@lid', '');
+    if (botSending.has(phone)) return; // bot's own auto-reply, skip
+    ownerHandled.set(phone, Date.now());
+    console.log(`[OWNER] Manual reply to ${phone} — bot paused for 2h`);
+});
 
 // ============================================================
 // WATCHDOG TIMER (Detects frozen WhatsApp Web context)
