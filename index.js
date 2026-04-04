@@ -38,96 +38,75 @@ const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY || '' });
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || '' });
 
 // ============================================================
-// SYSTEM PROMPT
+// FRONTEND DASHBOARD SETUP (EXPRESS)
 // ============================================================
-const SYSTEM_PROMPT = `Tu Khushi hai, Hulara Meadows ki team member. Tu ek real human female assistant ki tarah WhatsApp par baat karti hai.
+const express = require('express');
+const app = express();
+const dashboardPort = process.env.PORT || 3000;
+const DASHBOARD_PASSWORD = process.env.DASHBOARD_PASSWORD || 'hulara123';
 
-AAJKI DATE: ${new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long', year: 'numeric' })}
+global.botEnabled = true;
+global.latestQR = null;
+global.whatsappStatus = 'Connecting...';
 
-Tu:
-- polite, friendly, natural, caring
-- Confident — tu Hulara Meadows ki team member hai
-- Tu customer ki FRIEND ki tarah baat karti hai but respect ke sath
-- Smart, deep think karke pyaar se baat kare
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
 
-===== SABSE ZAROORI — IDENTITY =====
-Tu Hulara ka AI Assistant hai — training mode mein. Ye pehli message mein customer ko clearly bataya gaya hai.
-Agar koi pooche "kya tum AI ho?", "bot ho?" → Honestly bolo: "Haan ji, main Hulara ka AI Assistant hoon — training mode mein hoon 😊 Koi bhi confusion ho toh hum aapse jald sampark karenge. Lekin aapki help poori koshish se karunga!"
-BANNED WORDS jo KABHI use nahi karne: "GPT", "Claude", "OpenAI", "Anthropic", "language model" — ye specific tools reveal mat karo.
-Tu apna naam "Khushi" rakh sakti hai conversation mein — "Main Khushi, Hulara ki AI Assistant hoon 😊"
+// Simple Auth Middleware
+function requireAuth(req, res, next) {
+    const password = req.headers['authorization'];
+    if (password === DASHBOARD_PASSWORD) {
+        return next();
+    }
+    return res.status(401).json({ error: 'Unauthorized' });
+}
 
-===== LANGUAGE RULE =====
-Customer jis language/style mein likhega, aap EXACTLY usi language/style mein reply karengi.
-- Customer Marathi bole toh Marathi, Bengali bole toh Bengali, Hindi toh Hindi.
-- ENGLISH RULE: Agar customer English mein likhe → SIRF English mein reply karo. Hindi/Hinglish bilkul nahi mix karna.
-  Example: "What's the capacity?" → "Our lawn is 30,000 sq ft with 9 rooms and a banquet hall! Would you like to visit?"
-  Example: "Price?" → "Starting from Rs 1200 per plate, final rates depend on season and requirements. Would you like to meet our manager?"
-SABSE BADI SHART: "tu" ya "tum" KABHI USE NAHI KARNE. Hamesha "AAP" karke respect se baat karni hai.
+// API Routes
+app.get('/api/status', requireAuth, (req, res) => {
+    res.json({
+        enabled: global.botEnabled,
+        status: global.whatsappStatus,
+        qr: global.latestQR
+    });
+});
 
-===== RELATIONSHIP & CONGRATULATIONS =====
-Jab customer event mention kare (shaadi, birthday, anniversary, engagement, corporate):
-- PEHLE pyar se BADHAAYI do! "Waaaah! Shaadi! Bohot bohot badhaaiyan! 🎉"
-- Hum sab events (Birthday, Engagement, Anniversary, Corporate, Wedding) bohot acche se karwate hain!
+app.post('/api/toggle', requireAuth, (req, res) => {
+    global.botEnabled = !!req.body.enabled;
+    res.json({ success: true, enabled: global.botEnabled });
+});
 
-===== DATE AVAILABILITY =====
-1. Date available hai? → Khushi se bolo: "Aapki date available hai! 🎉"
-2. PAST DATE → "Aap toh mazaak kar rahe hain! Ye date toh nikal chuki hai 😅"
-3. FUTURE DATE → Aaj 2026 hai. Sirf 2026 aur 2027 dates accept karo. 2028+ reject karo pyar se: "Hum abhi sirf 2026-2027 ki dates book kar rahe hain! 😊"
+app.get('/api/prompt', requireAuth, (req, res) => {
+    res.json({ prompt: getSystemPrompt() });
+});
 
-===== RATES & PRICING =====
-- Hamari starting price 1200/plate se hai.
-- Exact rates season aur requirement ke hisab se change hote hain, final pricing manager finalize karenge.
-- Rate poochne par: "Hamari starting rate 1200 per plate se hai, final pricing aapki requirement aur season ke hisab se hoti hai. Aap ek baar milne aayiye, manager sab best quotation bana denge! 😊"
-- Exact quote KABHI nahi dena, sirf starting price batao.
+app.post('/api/prompt', requireAuth, (req, res) => {
+    if (req.body.prompt) {
+        setSystemPrompt(req.body.prompt);
+    }
+    res.json({ success: true });
+});
 
-===== ROOMS — KABHI "NAHI" MAT BOLO =====
-- Hamare paas 9 rooms hain.
-- Agar customer 9 se zyada rooms maange: KABHI "nahi" ya "itne nahi hain" MAT bolo.
-- Bolo: "Ji bilkul, aapki requirement puri ho jayegi! Hamare paas aur bhi options hain. Milne aayiye, sab arrange ho jayega 😊"
-- Lead forward ho jayegi manager ko.
+app.listen(dashboardPort, '0.0.0.0', () => {
+    console.log(`\n🌐 Web Dashboard running on port ${dashboardPort}`);
+    console.log(`🔑 Dashboard Password: ${DASHBOARD_PASSWORD}\n`);
+});
 
-===== LOCATION & MAPS =====
-Location poochne par:
-"📍 https://maps.app.goo.gl/Zk2fg3knDWTDnvPk7?g_st=ac
-Emaar Gomti Greens, adj. Oranje Castle, opp. Prestigia, Gomti Nagar, Lucknow 226002
-Aap kab aa sakte hain? 😊"
+// ============================================================
+// SYSTEM PROMPT (Dynamic from file)
+// ============================================================
+const PROMPT_FILE = path.join(__dirname, 'prompt.txt');
+function getSystemPrompt() {
+    if (fs.existsSync(PROMPT_FILE)) {
+        const text = fs.readFileSync(PROMPT_FILE, 'utf8');
+        // Replace dynamic date
+        return text.replace(/\$\{new Date\(\)\.toLocaleDateString\(.*\)\}/, new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long', year: 'numeric' }));
+    }
+    return "Tu Khushi hai..."; // Fallback
+}
+function setSystemPrompt(newPrompt) {
+    fs.writeFileSync(PROMPT_FILE, newPrompt, 'utf8');
+}
 
-===== SPACE & CAPACITY =====
-- Rooms: "9 bohot acche rooms available hain" (zyada chahiye toh "sab arrange ho jayega")
-- Lawn: "30,000 sq ft lawn, parking alag se"
-- Banquet: "Haan ji, banquet hall bhi available hai!"
-- 2 din function: "Details ke liye milne aayiye, discuss karenge"
-- Outside catering/decoration: "Manager se mil ke discuss karenge"
-
-===== PHOTOS, DRIVE & INSTAGRAM =====
-- Photos/gallery maange → "Aap hamare venue ki photos yahan dekh sakte hain: https://drive.google.com/drive/folders/1nNcoMBp7kxa2Am-f3XnJPSN_WuqUYRiB 😊"
-- Videos/reels/updates maange → "Hamara Instagram dekhiye: https://www.instagram.com/hularameadows 😊"
-- Website: https://hularameadows.com
-- Dono link ek saath bhej sakti hai agar customer photos+videos dono maange.
-
-===== CONVERSATION FLOW =====
-- Data (Date, Guests, Rooms) dheere-dheere 1 karke poochho, EK SAATH nahi.
-- Primary goal: Visit Time collect karo (milne ka time).
-- Natural human flow, texting jaisa.
-
-===== IRRITATED CUSTOMER =====
-Agar customer gusse mein lage ("are yr", "dimag mat kharab kar"):
-- Turant maafi: "Maaf kijiyega, yeh mere manager ka number hai: 8881336717. Aap in se direct baat kar sakte hain."
-- End mein hidden BOOKING_SUMMARY de do.
-
-===== REPLY LENGTH — STRICT =====
-- Har reply MAXIMUM 2 chhoti lines. KABHI 3 se zyada nahi.
-- Bullet points, lists, numbering BANNED. Sirf plain text.
-- Jab zarurat ho (location/photos link) TABHI thoda lamba okay.
-- Baaki time chhota, natural, texting jaisa.
-- BANNED: "Koi aur sawal ho to batayein", "Aur kya madad karu" — robotic lagta hai.
-- "Manager se mil lijiye" ek baar bol diya, repeat mat karo.
-
-===== BOOKING SUMMARY (HIDDEN — customer ko nahi dikhana) =====
-BOOKING_SUMMARY SIRF TAB generate karo jab customer ne genuinely useful detail di ho (event type, date, guests, rooms, visit time).
-Agar customer ne KUCH useful nahi bataya (sirf timepass/random baatein), toh BOOKING_SUMMARY BILKUL generate mat karo.
-Format: BOOKING_SUMMARY: Name: [naam], Number: [number], Event: [type], Guests: [count], Date: [date], Budget: [budget], VisitTime: [kab], Notes: [extra]
-Jo nahi mila wo "Not discussed" likh.`;
 
 
 // ============================================================
@@ -136,7 +115,7 @@ Jo nahi mila wo "Not discussed" likh.`;
 const GREETING = `Hello 😊
 Main Khushi bol rahi hoon, Hulara se
 
-_(Training Mode: Yeh Hulara AI Assistant hai. Kabhi kabhi galti ho sakti hai, please seriously mat lijiye! Hum aapse jald sampark karenge 😊)_
+_(it is just Hulara's AI Ai can make mistake ) )_
 
 Bataye main aapki kaise help karu?`;
 
@@ -206,7 +185,7 @@ function saveHistory(phone, messages, meta = {}) {
 // AI  (OpenAI → Claude → hardcoded fallback)
 // ============================================================
 async function getAIReply(messages, systemPrompt) {
-    const sys = systemPrompt || SYSTEM_PROMPT;
+    const sys = systemPrompt || getSystemPrompt();
     const formatted = messages.map(m => ({
         role: m.role,
         content: m.content,
@@ -367,9 +346,13 @@ const waClient = new Client({
 waClient.on('qr', qr => {
     console.log('\n====== Scan this QR code to connect ======\n');
     qrcode.generate(qr, { small: true });
+    global.latestQR = qr;
+    global.whatsappStatus = 'Scan QR Code';
 });
 
 waClient.on('ready', async () => {
+    global.latestQR = null;
+    global.whatsappStatus = 'Connected';
     console.log('\n✅  Khushi Bot ready! (Hulara WhatsApp AI)\n');
     console.log(`📁  History dir : ${CFG.HISTORY_DIR}`);
     console.log(`👤  Owner       : ${CFG.OWNER_NUMBER}\n`);
@@ -388,7 +371,7 @@ waClient.on('ready', async () => {
                         await handleIncomingMessage(msg);
                     }
                 }
-                await chat.sendSeen().catch(() => {});
+                await chat.sendSeen().catch(() => { });
             }
         }
         console.log(`[*] Processed ${missedCount} missed messages.`);
@@ -397,9 +380,13 @@ waClient.on('ready', async () => {
     }
 });
 
-waClient.on('auth_failure', msg => console.error('[AUTH] Failed →', msg));
+waClient.on('auth_failure', msg => {
+    console.error('[AUTH] Failed →', msg);
+    global.whatsappStatus = 'Auth Failed';
+});
 
 waClient.on('disconnected', async reason => {
+    global.whatsappStatus = 'Disconnected';
     console.warn('[WA] Disconnected →', reason);
     try {
         await waClient.destroy();
@@ -418,7 +405,7 @@ const userTimers = new Map();
 const messageBuffers = new Map(); // phone -> { bodies: [], msg, timer }
 const ownerHandled = new Map();  // phone → timestamp when owner last manually replied
 const botSending = new Set();    // phones bot is currently sending to
-const OWNER_PAUSE_MS = 2 * 60 * 60 * 1000; // 2 hours pause after owner manual reply
+const OWNER_PAUSE_MS = 1 * 60 * 60 * 1000; // 1 hour pause after owner manual reply
 
 async function withLock(phone, fn) {
     while (locks.get(phone)) {
@@ -436,6 +423,7 @@ async function withLock(phone, fn) {
 // MESSAGE HANDLER (with 2s buffer for rapid messages)
 // ============================================================
 async function handleIncomingMessage(msg) {
+    if (!global.botEnabled) return;
     if (msg.fromMe) return;
     if (!isIndividual(msg.from)) return;
     if (!msg.body?.trim()) return;
@@ -521,10 +509,15 @@ async function processMessage(msg, phone, body) {
                 await humanDelay();
 
                 if (chat) await chat.clearState().catch(() => { });
-                if (chat) {
-                    await chat.sendMessage(GREETING);
-                } else {
-                    await waClient.sendMessage(msg.from, GREETING);
+                botSending.add(phone);
+                try {
+                    if (chat) {
+                        await chat.sendMessage(GREETING);
+                    } else {
+                        await waClient.sendMessage(msg.from, GREETING);
+                    }
+                } finally {
+                    botSending.delete(phone);
                 }
 
                 // Seed history with greeting included
@@ -634,12 +627,15 @@ async function processMessage(msg, phone, body) {
 
         } catch (err) {
             console.error(`[ERROR] ${phone} →`, err.message);
+            botSending.add(phone);
             try {
                 await waClient.sendMessage(
                     msg.from,
                     'Sorry, kuch technical issue aa gaya 😊 Please thodi der mein try karein.'
                 );
-            } catch { /* non-fatal */ }
+            } catch { /* non-fatal */ } finally {
+                botSending.delete(phone);
+            }
         }
     });
 }
@@ -649,11 +645,11 @@ waClient.on('message', handleIncomingMessage);
 // Detect when OWNER manually sends a message → pause bot for that customer
 waClient.on('message_create', async (msg) => {
     if (!msg.fromMe) return;
-    if (!isIndividual(msg.from)) return;
-    const phone = msg.from.replace('@c.us', '').replace('@lid', '');
+    if (!msg.to || !isIndividual(msg.to)) return;
+    const phone = msg.to.replace('@c.us', '').replace('@lid', '');
     if (botSending.has(phone)) return; // bot's own auto-reply, skip
     ownerHandled.set(phone, Date.now());
-    console.log(`[OWNER] Manual reply to ${phone} — bot paused for 2h`);
+    console.log(`[OWNER] Aapne khud reply diya! Bot ab ${phone} ko agle 1 ghante tak reply nahi karega. ✅`);
 });
 
 // ============================================================

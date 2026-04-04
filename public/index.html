@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Khushi Bot — Admin Dashboard</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- qrcode.js -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --bg-card: rgba(30, 41, 59, 0.7);
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --success: #10b981;
+            --danger: #ef4444;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(59, 130, 246, 0.15), transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(16, 185, 129, 0.15), transparent 25%);
+        }
+
+        .auth-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.95);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 9999;
+            backdrop-filter: blur(10px);
+        }
+        .auth-box {
+            background: var(--bg-card);
+            padding: 2.5rem;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+            width: 100%; max-width: 400px;
+        }
+        .auth-box h2 { margin-bottom: 1.5rem; font-weight: 600; }
+        .auth-box input {
+            width: 100%; padding: 0.75rem 1rem;
+            border-radius: 8px; border: 1px solid var(--border);
+            background: rgba(0,0,0,0.2); color: white;
+            font-size: 1rem; margin-bottom: 1rem;
+            outline: none; transition: border 0.3s;
+        }
+        .auth-box input:focus { border-color: var(--primary); }
+        .btn {
+            background: var(--primary); color: white;
+            border: none; padding: 0.75rem 1.5rem;
+            border-radius: 8px; font-weight: 600; cursor: pointer;
+            width: 100%; transition: all 0.2s; font-size: 1rem;
+        }
+        .btn:hover { background: var(--primary-hover); transform: translateY(-1px); }
+        .btn.btn-save { background: var(--success); width: auto; margin-top: 1rem; }
+        .btn.btn-save:hover { background: #059669; }
+
+        header {
+            padding: 2rem; border-bottom: 1px solid var(--border);
+            text-align: center; background: rgba(0,0,0,0.2);
+            backdrop-filter: blur(10px);
+        }
+        header h1 { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.5px; }
+
+        .container {
+            max-width: 1200px; margin: 0 auto; padding: 2rem;
+            display: grid; grid-template-columns: 1fr 2fr; gap: 2rem;
+            flex: 1;
+        }
+        @media (max-width: 768px) {
+            .container { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: var(--bg-card);
+            border-radius: 16px; padding: 1.5rem;
+            border: 1px solid var(--border);
+            backdrop-filter: blur(16px);
+            display: flex; flex-direction: column;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+        .card h3 { font-size: 1.2rem; font-weight: 600; margin-bottom: 1.5rem; display: flex; align-items: center; justify-content: space-between; }
+        
+        .status-badge {
+            padding: 0.25rem 0.75rem; border-radius: 999px;
+            font-size: 0.85rem; font-weight: 500;
+        }
+        .status-connected { background: rgba(16, 185, 129, 0.2); color: var(--success); }
+        .status-disconnected { background: rgba(239, 68, 68, 0.2); color: var(--danger); }
+
+        /* Toggle Switch */
+        .toggle-wrapper {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 1rem; background: rgba(0,0,0,0.2); border-radius: 12px; margin-bottom: 1.5rem;
+        }
+        .toggle-label { font-weight: 500; }
+        .switch { position: relative; display: inline-block; width: 60px; height: 34px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #475569; transition: .4s; border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute; content: ""; height: 26px; width: 26px;
+            left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%;
+        }
+        input:checked + .slider { background-color: var(--success); }
+        input:focus + .slider { box-shadow: 0 0 1px var(--success); }
+        input:checked + .slider:before { transform: translateX(26px); }
+
+        /* QR Section */
+        .qr-container {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: white; border-radius: 12px; padding: 1.5rem;
+            min-height: 250px;
+        }
+        .qr-placeholder { color: #64748b; text-align: center; }
+
+        /* Prompt Editor */
+        .prompt-editor {
+            width: 100%; height: 500px;
+            background: rgba(0,0,0,0.3); border: 1px solid var(--border);
+            border-radius: 12px; color: var(--text-main);
+            padding: 1rem; font-family: 'Courier New', Courier, monospace;
+            font-size: 0.95rem; line-height: 1.5; resize: vertical;
+            outline: none; transition: border 0.3s;
+        }
+        .prompt-editor:focus { border-color: var(--primary); }
+        
+        .toast {
+            position: fixed; bottom: 2rem; right: 2rem;
+            background: var(--success); color: white;
+            padding: 1rem 1.5rem; border-radius: 8px;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+            transform: translateY(100px); opacity: 0; transition: all 0.3s;
+        }
+        .toast.show { transform: translateY(0); opacity: 1; }
+
+    </style>
+</head>
+<body>
+
+    <!-- Auth Overlay -->
+    <div class="auth-overlay" id="authOverlay">
+        <div class="auth-box">
+            <h2>Admin Login</h2>
+            <p style="color: var(--text-muted); margin-bottom: 1.5rem; font-size: 0.9rem;">Khushi Bot Dashboard</p>
+            <form id="loginForm">
+                <input type="password" id="passwordInput" placeholder="Enter password" required>
+                <button type="submit" class="btn">Access Dashboard</button>
+            </form>
+            <p id="loginError" style="color: var(--danger); margin-top: 1rem; font-size: 0.85rem; display: none;">Invalid password</p>
+        </div>
+    </div>
+
+    <header>
+        <h1>🤖 Khushi Bot Dashboard</h1>
+    </header>
+
+    <div class="container">
+        <!-- Controls Column -->
+        <div class="column">
+            <div class="card" style="margin-bottom: 2rem;">
+                <h3>System Status <span id="waStatusBadge" class="status-badge status-disconnected">Checking...</span></h3>
+                
+                <div class="toggle-wrapper">
+                    <span class="toggle-label">Bot Auto-Reply</span>
+                    <label class="switch">
+                        <input type="checkbox" id="botToggle" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <p style="font-size: 0.85rem; color: var(--text-muted);">
+                    Turn off if you want to chat manually. Bot will stop replying instantly.
+                </p>
+            </div>
+
+            <div class="card">
+                <h3>WhatsApp Connection</h3>
+                <div class="qr-container" id="qrContainer">
+                    <div class="qr-placeholder" id="qrPlaceholder">
+                        <svg width="40" height="40" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin-bottom: 1rem;">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm14 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path>
+                        </svg>
+                        <p>No QR Code needed right now.</p>
+                        <p style="font-size: 0.8rem; margin-top: 0.5rem;">Bot might already be connected.</p>
+                    </div>
+                    <canvas id="qrCanvas" style="display: none;"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Prompt Editor Column -->
+        <div class="column">
+            <div class="card">
+                <h3>AI System Prompt</h3>
+                <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1rem;">
+                    Instructions for Khushi bot. Changes take effect instantly without restarting the server.
+                </p>
+                <textarea id="promptText" class="prompt-editor" spellcheck="false">Loading...</textarea>
+                <div style="display: flex; justify-content: flex-end;">
+                    <button id="savePromptBtn" class="btn btn-save">Save Prompt</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast">Changes saved successfully!</div>
+
+    <script>
+        let API_KEY = '';
+        let statusInterval;
+
+        // Elements
+        const authOverlay = document.getElementById('authOverlay');
+        const loginForm = document.getElementById('loginForm');
+        const passwordInput = document.getElementById('passwordInput');
+        const loginError = document.getElementById('loginError');
+        
+        const waStatusBadge = document.getElementById('waStatusBadge');
+        const botToggle = document.getElementById('botToggle');
+        
+        const qrContainer = document.getElementById('qrContainer');
+        const qrPlaceholder = document.getElementById('qrPlaceholder');
+        const qrCanvas = document.getElementById('qrCanvas');
+        
+        const promptText = document.getElementById('promptText');
+        const savePromptBtn = document.getElementById('savePromptBtn');
+        const toast = document.getElementById('toast');
+
+        // Headers Helper
+        const getHeaders = () => ({
+            'Content-Type': 'application/json',
+            'Authorization': API_KEY
+        });
+
+        // Show Toast
+        function showToast(msg, bg = 'var(--success)') {
+            toast.textContent = msg;
+            toast.style.background = bg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // Login Logic
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            API_KEY = passwordInput.value;
+            
+            try {
+                const res = await fetch('/api/status', { headers: getHeaders() });
+                if (res.ok) {
+                    authOverlay.style.display = 'none';
+                    initDashboard();
+                } else {
+                    loginError.style.display = 'block';
+                }
+            } catch (err) {
+                loginError.textContent = "Server error or offline";
+                loginError.style.display = 'block';
+            }
+        });
+
+        async function initDashboard() {
+            fetchPrompt();
+            fetchStatus();
+            statusInterval = setInterval(fetchStatus, 3000); // Check status/QR every 3s
+        }
+
+        // Fetch Status & QR
+        async function fetchStatus() {
+            try {
+                const res = await fetch('/api/status', { headers: getHeaders() });
+                if (res.status === 401) { location.reload(); return; }
+                const data = await res.json();
+                
+                // Update UI toggle without triggering change event
+                if(botToggle.checked !== data.enabled) {
+                    botToggle.checked = data.enabled;
+                }
+
+                // Update Status Badge
+                waStatusBadge.textContent = data.status;
+                if (data.status === 'Connected') {
+                    waStatusBadge.className = 'status-badge status-connected';
+                } else {
+                    waStatusBadge.className = 'status-badge status-disconnected';
+                }
+
+                // Handle QR
+                if (data.qr) {
+                    qrPlaceholder.style.display = 'none';
+                    qrCanvas.style.display = 'block';
+                    QRCode.toCanvas(qrCanvas, data.qr, { width: 200, margin: 1, color: { dark: '#0f172a', light: '#ffffff' } }, (err) => {
+                        if (err) console.error(err);
+                    });
+                } else {
+                    qrCanvas.style.display = 'none';
+                    qrPlaceholder.style.display = 'block';
+                }
+
+            } catch (err) {
+                waStatusBadge.textContent = "Server Offline";
+                waStatusBadge.className = 'status-badge status-disconnected';
+            }
+        }
+
+        // Toggle Bot Auto-reply
+        botToggle.addEventListener('change', async (e) => {
+            const enabled = e.target.checked;
+            try {
+                const res = await fetch('/api/toggle', {
+                    method: 'POST',
+                    headers: getHeaders(),
+                    body: JSON.stringify({ enabled })
+                });
+                if (res.ok) {
+                    showToast(enabled ? "Bot Auto-reply Enabled" : "Bot Auto-reply Disabled");
+                }
+            } catch (err) {
+                botToggle.checked = !enabled; // Revert on failure
+                showToast("Failed to change setting", "var(--danger)");
+            }
+        });
+
+        // Fetch Prompt
+        async function fetchPrompt() {
+            const res = await fetch('/api/prompt', { headers: getHeaders() });
+            const data = await res.json();
+            if (data.prompt) {
+                promptText.value = data.prompt;
+            }
+        }
+
+        // Save Prompt
+        savePromptBtn.addEventListener('click', async () => {
+            const text = promptText.value;
+            savePromptBtn.textContent = 'Saving...';
+            savePromptBtn.disabled = true;
+            try {
+                const res = await fetch('/api/prompt', {
+                    method: 'POST',
+                    headers: getHeaders(),
+                    body: JSON.stringify({ prompt: text })
+                });
+                if (res.ok) {
+                    showToast("Prompt saved successfully!");
+                } else {
+                    showToast("Error saving prompt", "var(--danger)");
+                }
+            } catch (err) {
+                showToast("Connection error", "var(--danger)");
+            } finally {
+                savePromptBtn.textContent = 'Save Prompt';
+                savePromptBtn.disabled = false;
+            }
+        });
+
+    </script>
+</body>
+</html>
